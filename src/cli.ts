@@ -38,6 +38,10 @@ import {loadConnections} from './connections/connection_manager';
 import {showThirdPartyCommand} from './commands/third_party';
 import {compileCommand} from './commands/compile';
 import {buildCommand} from './commands/build';
+import {sourcesCommand} from './commands/sources';
+import {describeCommand} from './commands/describe';
+import {queriesCommand} from './commands/queries';
+import {runQueryCommand} from './commands/run_query';
 
 const compileDescription = `compile a Malloy file (.malloy or .malloysql)
 
@@ -220,6 +224,111 @@ When given a directory, recursively finds all .malloy files. With no arguments,
 builds from the current directory.`
     )
     .action(buildCommand);
+
+  // ─── AI Introspection Commands ──────────────────────────────────────────────
+  // These commands let an AI agent discover model structure without executing
+  // queries. Designed for JSON output so LLMs can parse the results.
+
+  cli
+    .command('sources <file>')
+    .addOption(new Option('-j, --json', 'output json'))
+    .summary('list all sources in a Malloy model')
+    .description(
+      `list all sources (explores) in a Malloy model file
+
+Shows each source with counts of dimensions, measures, and views.
+Use --json for machine-readable output.`
+    )
+    .addHelpText(
+      'after',
+      `
+
+Examples:
+
+List sources in a model file:
+sources model.malloy
+
+List sources as JSON (for AI/LLM consumption):
+sources model.malloy --json`
+    )
+    .action(sourcesCommand);
+
+  cli
+    .command('describe <file> <source>')
+    .addOption(new Option('-j, --json', 'output json'))
+    .summary('describe a source\'s fields and views')
+    .description(
+      `show dimensions, measures, and named views for a specific source
+
+Lists all fields categorized by type: dimensions (for grouping/filtering),
+measures (aggregations), views (named queries), and joins (related sources).`
+    )
+    .addHelpText(
+      'after',
+      `
+
+Examples:
+
+Describe the grants source:
+describe model.malloy grants
+
+Describe as JSON:
+describe model.malloy grants --json`
+    )
+    .action(describeCommand);
+
+  cli
+    .command('queries <file>')
+    .addOption(new Option('-j, --json', 'output json'))
+    .summary('list all named queries across all sources')
+    .description(
+      `list every named query (view) across all sources in the model
+
+Each query is shown with its source name. These query names can be
+used with the run command's --name option.`
+    )
+    .addHelpText(
+      'after',
+      `
+
+Examples:
+
+List all queries:
+queries model.malloy
+
+List as JSON:
+queries model.malloy --json`
+    )
+    .action(queriesCommand);
+
+  cli
+    .command('run-query <file>')
+    .requiredOption('-s, --source <name>', 'source name (e.g., programs, grants)')
+    .requiredOption(
+      '-q, --query-name <name>',
+      'named query/view to execute (e.g., budget_by_focus_area)'
+    )
+    .addOption(new Option('-j, --json', 'compact single-line json output'))
+    .summary('execute a named query and output data')
+    .description(
+      `execute a named query (view) from a source and output the results
+
+Runs source -> queryName and outputs the data array. Use --json for
+compact single-line output suitable for AI/LLM consumption.`
+    )
+    .addHelpText(
+      'after',
+      `
+
+Examples:
+
+Run a query and get formatted output:
+run-query model.malloy -s programs -q budget_by_focus_area
+
+Run a query with compact JSON (for AI):
+run-query model.malloy -s grants -q grants_by_region --json`
+    )
+    .action(runQueryCommand);
 
   const connections = cli
     .command('connections')
